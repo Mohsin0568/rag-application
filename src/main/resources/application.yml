@@ -1,0 +1,26 @@
+spring:
+  application:
+    name: rag-application
+  ai:
+    openai:
+      api-key: ${OPEN_API_KEY}
+
+management:
+  server:
+    port: 9090                   # actuator is served on its own port, separate from the application port (8080)
+    address: 127.0.0.1           # only reachable from the host itself; do not expose at the ingress
+  endpoints:
+    access:
+      default: none              # deny every actuator endpoint unless explicitly enabled below
+    web:
+      exposure:
+        include: health,info     # only these endpoints are exposed over HTTP
+  endpoint:
+    health:
+      access: read-only
+      show-details: never        # do not reveal component/dependency details
+    info:
+      access: read-only
+  info:
+    env:
+      enabled: false             # do not expose environment properties via /actuator/info
