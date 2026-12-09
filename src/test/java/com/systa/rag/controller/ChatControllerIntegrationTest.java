@@ -26,8 +26,10 @@ import org.springframework.test.web.servlet.MockMvc;
 /**
  * Full-context test of POST /api/chat. Only the ChatModel is mocked, so the real
  * ChatClient bean, ChatService and controller run end to end without calling OpenAI.
+ * The API key is overridden with a dummy value so the test never uses OPEN_API_KEY
+ * from the environment, even if another OpenAI-backed bean is added later.
  */
-@SpringBootTest
+@SpringBootTest(properties = "spring.ai.openai.api-key=test-dummy-key")
 @AutoConfigureMockMvc
 class ChatControllerIntegrationTest {
 
