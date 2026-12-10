@@ -1,6 +1,8 @@
 package com.systa.rag.ingestion.db;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import com.systa.rag.ingestion.db.entity.Announcement;
 import com.systa.rag.ingestion.db.entity.Faq;
@@ -8,6 +10,7 @@ import com.systa.rag.ingestion.db.entity.ReleaseNote;
 import com.systa.rag.ingestion.db.repository.AnnouncementRepository;
 import com.systa.rag.ingestion.db.repository.FaqRepository;
 import com.systa.rag.ingestion.db.repository.ReleaseNoteRepository;
+import com.systa.rag.ingestion.model.IngestedDocument;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
@@ -18,6 +21,7 @@ public class DatabaseIngestionService {
 	private final AnnouncementRepository announcementRepository;
 	private final FaqRepository faqRepository;
 	private final ReleaseNoteRepository releaseNoteRepository;
+	private static final String COLLECTION = "Collection";
 
 	public DatabaseIngestionService(final AnnouncementRepository announcementRepository,
 			final FaqRepository faqRepository,
@@ -27,28 +31,78 @@ public class DatabaseIngestionService {
 		this.releaseNoteRepository = releaseNoteRepository;
 	}
 
-	/** Reads all documents from the announcements collection and logs each one. */
-	public List<Announcement> readAndLogAnnouncements() {
+	public List<IngestedDocument> ingestAllCollections(){
+		final List<IngestedDocument> ingestedDocuments = new ArrayList<>();
+		ingestedDocuments.addAll(ingestAnnouncements());
+		ingestedDocuments.addAll(ingestFaqs());
+		ingestedDocuments.addAll(ingestReleaseNotes());
+		return ingestedDocuments;
+	}
+
+	/** Reads all documents from the announcements collection and adds it to ingestion list */
+	public List<IngestedDocument> ingestAnnouncements() {
 		final List<Announcement> announcements = announcementRepository.findAll();
-		log.info("Collection 'announcements' contains {} documents", announcements.size());
-		announcements.forEach(announcement -> log.info("[announcements] {}", announcement));
-		return announcements;
+		final List<IngestedDocument> ingestedDocuments = new ArrayList<>();
+		log.info("Ingesting collection 'announcements' with size {}", announcements.size());
+		announcements.forEach(announcement -> {
+			final String content = "Subject: " + announcement.subject() + "\n" + announcement.body();
+			ingestedDocuments.add(
+			    new IngestedDocument("DB",
+			        content,
+					Map.of(COLLECTION, "announcements",
+							"id", announcement.id(),
+							"category", announcement.category(),
+							"effectiveFrom", announcement.effectiveFrom(),
+							"effectiveTo", announcement.effectiveTo() == null ? "": announcement.effectiveTo(),
+							"sourceType", announcement.sourceType())
+			));
+		});
+		return ingestedDocuments;
 	}
 
-	/** Reads all documents from the faqs collection and logs each one. */
-	public List<Faq> readAndLogFaqs() {
+	/** Reads all documents from the faqs collection and adds it to ingestion list */
+	public List<IngestedDocument> ingestFaqs() {
 		final List<Faq> faqs = faqRepository.findAll();
-		log.info("Collection 'faqs' contains {} documents", faqs.size());
-		faqs.forEach(faq -> log.info("[faqs] {}", faq));
-		return faqs;
+		final List<IngestedDocument> ingestedDocuments = new ArrayList<>();
+		log.info("Ingesting collection 'faqs' with size {}", faqs.size());
+		faqs.forEach(faq -> {
+			final String content = "Question: " + faq.question() + "\n" +
+					"Answer: " + faq.answer();
+			final IngestedDocument ingestedDocument = new IngestedDocument(
+					"DB",
+					content,
+					Map.of(COLLECTION, "faqs",
+							"id", faq.id(),
+							"department", faq.department() == null ? "": faq.department(),
+							"visibility", faq.visibility())
+			);
+			ingestedDocuments.add(ingestedDocument);
+		});
+		return ingestedDocuments;
 	}
 
-	/** Reads all documents from the release_notes collection and logs each one. */
-	public List<ReleaseNote> readAndLogReleaseNotes() {
+	/** Reads all documents from the release_notes collection and adds it to ingestion list */
+	public List<IngestedDocument> ingestReleaseNotes() {
 		final List<ReleaseNote> releaseNotes = releaseNoteRepository.findAll();
-		log.info("Collection 'release_notes' contains {} documents", releaseNotes.size());
-		releaseNotes.forEach(releaseNote -> log.info("[release_notes] {}", releaseNote));
-		return releaseNotes;
+		final List<IngestedDocument> ingestedDocuments = new ArrayList<>();
+		log.info("Ingesting collection 'release_notes' with size {}", releaseNotes.size());
+		releaseNotes.forEach(releaseNote -> {
+			final String content = "Version: " + releaseNote.version() + "\n" +
+					"Summary: " + releaseNote.summary() + "\n" +
+					"Details: " + releaseNote.details();
+
+			final IngestedDocument ingestedDocument = new IngestedDocument(
+					"DB",
+					content,
+					Map.of(COLLECTION, "release_notes",
+							"id", releaseNote.id(),
+							"version", releaseNote.version(),
+							"releasedDate", releaseNote.releaseDate())
+			);
+
+			ingestedDocuments.add(ingestedDocument);
+		});
+		return ingestedDocuments;
 	}
 
 }

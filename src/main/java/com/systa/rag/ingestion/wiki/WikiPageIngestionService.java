@@ -4,12 +4,10 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
+import java.util.*;
 import java.util.stream.Stream;
 
+import com.systa.rag.ingestion.model.IngestedDocument;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -25,12 +23,14 @@ public class WikiPageIngestionService {
 	}
 
 	/**
-	 * Reads every Markdown (.md) page in the configured directory, logs its content, and returns the content keyed by file name.
+	 * Reads every Markdown (.md) page in the configured directory, and adds it to the ingestion list.
 	 */
-	public Map<String, String> readAllWikiPages() throws IOException {
+	public List<IngestedDocument> ingestAllWikiPages() throws IOException {
 		if (!Files.isDirectory(wikiDirectory)) {
 			throw new IllegalStateException("Wiki directory not found: " + wikiDirectory.toAbsolutePath());
 		}
+
+		final List<IngestedDocument> ingestedDocuments = new ArrayList<>();
 
 		final List<Path> pageFiles;
 		try (Stream<Path> files = Files.list(wikiDirectory)) {
@@ -41,14 +41,17 @@ public class WikiPageIngestionService {
 					.toList();
 		}
 
-		final Map<String, String> contents = new LinkedHashMap<>();
 		for (Path pageFile : pageFiles) {
 			final String content = Files.readString(pageFile, StandardCharsets.UTF_8);
 			final String fileName = pageFile.getFileName().toString();
-			log.info("Contents of wiki page '{}' ({} characters):\n{}", fileName, content.length(), content);
-			contents.put(fileName, content);
+			ingestedDocuments.add(new IngestedDocument(
+				"WIKI",
+				content,
+				Map.of("fileName", fileName, "fileSize", content.length())
+			));
+			log.info("WIKI document ingested with name {} and size {}", fileName, content.length());
 		}
-		return contents;
+		return ingestedDocuments;
 	}
 
 }
