@@ -6,7 +6,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Map;
+import java.util.List;
+
+import com.systa.rag.ingestion.model.IngestedDocument;
 
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
@@ -26,39 +28,51 @@ class PDFIngestionServiceTest {
 	Path tempDir;
 
 	@Test
-	void readsTextFromEveryPdfAndIgnoresOtherFiles() throws IOException {
+	void ingestAllPdfsReturnsOneDocumentPerPdfSortedByFileName() throws IOException {
 		createPdf(tempDir.resolve("policy.pdf"), "Leave policy text");
 		createPdf(tempDir.resolve("guide.pdf"), "Onboarding guide text");
 		Files.writeString(tempDir.resolve("notes.txt"), "not a pdf");
 
-		Map<String, String> contents = new PDFIngestionService(tempDir.toString()).readAllPdfs();
+		List<IngestedDocument> documents = new PDFIngestionService(tempDir.toString()).ingestAllPdfs();
 
-		assertThat(contents).containsOnlyKeys("guide.pdf", "policy.pdf");
-		assertThat(contents.get("policy.pdf")).contains("Leave policy text");
-		assertThat(contents.get("guide.pdf")).contains("Onboarding guide text");
+		assertThat(documents).hasSize(2);
+		assertThat(documents).extracting(IngestedDocument::metaData)
+				.extracting(metaData -> metaData.get("fileName"))
+				.containsExactly("guide.pdf", "policy.pdf");
 	}
 
 	@Test
-	void logsTheContentsOfEachPdf(CapturedOutput output) throws IOException {
+	void ingestedDocumentHasPdfSourceExtractedTextAndMetadata() throws IOException {
 		createPdf(tempDir.resolve("policy.pdf"), "Leave policy text");
 
-		new PDFIngestionService(tempDir.toString()).readAllPdfs();
+		IngestedDocument document = new PDFIngestionService(tempDir.toString()).ingestAllPdfs().get(0);
 
-		assertThat(output.getAll()).contains("Contents of PDF 'policy.pdf'").contains("Leave policy text");
+		assertThat(document.source()).isEqualTo("PDF");
+		assertThat(document.content()).contains("Leave policy text");
+		assertThat(document.metaData())
+				.containsEntry("fileName", "policy.pdf")
+				.containsEntry("fileSize", document.content().length());
 	}
 
 	@Test
-	void emptyDirectoryReturnsEmptyMap() throws IOException {
-		Map<String, String> contents = new PDFIngestionService(tempDir.toString()).readAllPdfs();
+	void logsEachIngestedPdf(CapturedOutput output) throws IOException {
+		createPdf(tempDir.resolve("policy.pdf"), "Leave policy text");
 
-		assertThat(contents).isEmpty();
+		new PDFIngestionService(tempDir.toString()).ingestAllPdfs();
+
+		assertThat(output.getAll()).contains("Ingested pdf file with name policy.pdf");
+	}
+
+	@Test
+	void emptyDirectoryReturnsEmptyList() throws IOException {
+		assertThat(new PDFIngestionService(tempDir.toString()).ingestAllPdfs()).isEmpty();
 	}
 
 	@Test
 	void missingDirectoryFailsWithClearMessage() {
 		Path missing = tempDir.resolve("does-not-exist");
 
-		assertThatThrownBy(() -> new PDFIngestionService(missing.toString()).readAllPdfs())
+		assertThatThrownBy(() -> new PDFIngestionService(missing.toString()).ingestAllPdfs())
 				.isInstanceOf(IllegalStateException.class)
 				.hasMessageContaining("PDF directory not found");
 	}
