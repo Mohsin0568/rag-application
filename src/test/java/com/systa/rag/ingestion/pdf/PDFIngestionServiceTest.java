@@ -1,0 +1,81 @@
+package com.systa.rag.ingestion.pdf;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Map;
+
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.font.PDType1Font;
+import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+
+@ExtendWith(OutputCaptureExtension.class)
+class PDFIngestionServiceTest {
+
+	@TempDir
+	Path tempDir;
+
+	@Test
+	void readsTextFromEveryPdfAndIgnoresOtherFiles() throws IOException {
+		createPdf(tempDir.resolve("policy.pdf"), "Leave policy text");
+		createPdf(tempDir.resolve("guide.pdf"), "Onboarding guide text");
+		Files.writeString(tempDir.resolve("notes.txt"), "not a pdf");
+
+		Map<String, String> contents = new PDFIngestionService(tempDir.toString()).readAllPdfs();
+
+		assertThat(contents).containsOnlyKeys("guide.pdf", "policy.pdf");
+		assertThat(contents.get("policy.pdf")).contains("Leave policy text");
+		assertThat(contents.get("guide.pdf")).contains("Onboarding guide text");
+	}
+
+	@Test
+	void logsTheContentsOfEachPdf(CapturedOutput output) throws IOException {
+		createPdf(tempDir.resolve("policy.pdf"), "Leave policy text");
+
+		new PDFIngestionService(tempDir.toString()).readAllPdfs();
+
+		assertThat(output.getAll()).contains("Contents of PDF 'policy.pdf'").contains("Leave policy text");
+	}
+
+	@Test
+	void emptyDirectoryReturnsEmptyMap() throws IOException {
+		Map<String, String> contents = new PDFIngestionService(tempDir.toString()).readAllPdfs();
+
+		assertThat(contents).isEmpty();
+	}
+
+	@Test
+	void missingDirectoryFailsWithClearMessage() {
+		Path missing = tempDir.resolve("does-not-exist");
+
+		assertThatThrownBy(() -> new PDFIngestionService(missing.toString()).readAllPdfs())
+				.isInstanceOf(IllegalStateException.class)
+				.hasMessageContaining("PDF directory not found");
+	}
+
+	private static void createPdf(Path path, String text) throws IOException {
+		try (PDDocument document = new PDDocument()) {
+			PDPage page = new PDPage();
+			document.addPage(page);
+			try (PDPageContentStream content = new PDPageContentStream(document, page)) {
+				content.beginText();
+				content.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 12);
+				content.newLineAtOffset(50, 700);
+				content.showText(text);
+				content.endText();
+			}
+			document.save(path.toFile());
+		}
+	}
+
+}
