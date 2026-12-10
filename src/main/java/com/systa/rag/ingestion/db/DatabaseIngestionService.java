@@ -21,7 +21,7 @@ public class DatabaseIngestionService {
 	private final AnnouncementRepository announcementRepository;
 	private final FaqRepository faqRepository;
 	private final ReleaseNoteRepository releaseNoteRepository;
-	private static final String COLLECTION = "Collection";
+	private static final String COLLECTION = "collection";
 
 	public DatabaseIngestionService(final AnnouncementRepository announcementRepository,
 			final FaqRepository faqRepository,
