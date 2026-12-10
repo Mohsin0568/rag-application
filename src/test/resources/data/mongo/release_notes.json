@@ -1,0 +1,9 @@
+[
+  { "_id": 1, "version": "v2.1", "summary": "Improved authentication performance", "details": "Optimized token validation and reduced login latency.", "release_date": { "$date": "2024-01-15T00:00:00Z" } },
+  { "_id": 2, "version": "v2.2", "summary": "Enhanced role-based access control", "details": "Introduced finer-grained permissions for internal tools.", "release_date": { "$date": "2024-02-10T00:00:00Z" } },
+  { "_id": 3, "version": "v2.3", "summary": "API Gateway upgrade", "details": "Upgraded API Gateway to support higher throughput and better monitoring.", "release_date": { "$date": "2024-03-05T00:00:00Z" } },
+  { "_id": 4, "version": "v2.4", "summary": "Security patch release", "details": "Applied critical security patches across all services.", "release_date": { "$date": "2024-03-25T00:00:00Z" } },
+  { "_id": 5, "version": "v2.5", "summary": "Improved logging and monitoring", "details": "Enhanced centralized logging and alerting capabilities.", "release_date": { "$date": "2024-04-12T00:00:00Z" } },
+  { "_id": 6, "version": "v2.6", "summary": "New deployment pipeline", "details": "Rolled out automated CI/CD pipelines for faster deployments.", "release_date": { "$date": "2024-05-02T00:00:00Z" } },
+  { "_id": 7, "version": "v2.7", "summary": "Data privacy enhancements", "details": "Updated data handling mechanisms to align with privacy guidelines.", "release_date": { "$date": "2024-05-20T00:00:00Z" } }
+]

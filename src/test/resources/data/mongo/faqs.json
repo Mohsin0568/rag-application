@@ -1,0 +1,12 @@
+[
+  { "_id": 1, "question": "How many paid leave days do employees get per year?", "answer": "Employees are entitled to 24 days of paid leave per calendar year.", "department": "HR", "visibility": "INTERNAL" },
+  { "_id": 2, "question": "How do I apply for extended medical leave?", "answer": "Extended medical leave requires HR approval and submission of a medical certificate.", "department": "HR", "visibility": "INTERNAL" },
+  { "_id": 3, "question": "How can I reset my VPN password?", "answer": "VPN passwords can be reset using the internal IT portal or by contacting IT Support.", "department": "IT", "visibility": "INTERNAL" },
+  { "_id": 4, "question": "Is MFA required for internal applications?", "answer": "Yes, multi-factor authentication is mandatory for accessing internal systems.", "department": "IT", "visibility": "INTERNAL" },
+  { "_id": 5, "question": "Who can access production systems?", "answer": "Only authorized engineering and operations personnel with elevated privileges can access production systems.", "department": "Engineering", "visibility": "RESTRICTED" },
+  { "_id": 6, "question": "Where can I find API design standards?", "answer": "API design standards are documented in the internal API Guidelines wiki.", "department": "Engineering", "visibility": "INTERNAL" },
+  { "_id": 7, "question": "How do I report a security incident?", "answer": "Security incidents must be reported to the Information Security team within 24 hours.", "department": "Security", "visibility": "INTERNAL" },
+  { "_id": 8, "question": "What should I do if I get an access denied error?", "answer": "Verify your role and department, and ensure access has been approved.", "department": "IT", "visibility": "INTERNAL" },
+  { "_id": 9, "question": "How often are access rights reviewed?", "answer": "Access rights are reviewed periodically as part of regular audits.", "department": "Security", "visibility": "INTERNAL" },
+  { "_id": 10, "question": "Who do I contact for onboarding issues?", "answer": "Contact HR for policy questions and IT Support for system access issues.", "department": "HR", "visibility": "INTERNAL" }
+]

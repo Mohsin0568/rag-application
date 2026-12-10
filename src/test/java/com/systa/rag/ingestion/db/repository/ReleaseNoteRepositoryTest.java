@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.Instant;
 import java.util.List;
 
+import com.systa.rag.testsupport.EmbeddedMongoTestSupport;
 import com.systa.rag.ingestion.db.entity.ReleaseNote;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

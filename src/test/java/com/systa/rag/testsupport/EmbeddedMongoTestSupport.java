@@ -1,4 +1,4 @@
-package com.systa.rag.ingestion.db.repository;
+package com.systa.rag.testsupport;
 
 import de.flapdoodle.embed.mongo.commands.ServerAddress;
 import de.flapdoodle.embed.mongo.distribution.Version;
@@ -12,7 +12,7 @@ import org.springframework.test.context.DynamicPropertySource;
  * Starts one embedded MongoDB process for the test JVM (no Docker required) and points
  * spring.data.mongodb.uri at it for every @DataMongoTest that extends this class.
  */
-abstract class EmbeddedMongoTestSupport {
+public abstract class EmbeddedMongoTestSupport {
 
 	private static final TransitionWalker.ReachedState<RunningMongodProcess> MONGOD = startMongod();
 
@@ -23,7 +23,7 @@ abstract class EmbeddedMongoTestSupport {
 	}
 
 	@DynamicPropertySource
-	static void mongoProperties(DynamicPropertyRegistry registry) {
+	public static void mongoProperties(DynamicPropertyRegistry registry) {
 		ServerAddress address = MONGOD.current().getServerAddress();
 		registry.add("spring.data.mongodb.uri",
 				() -> "mongodb://" + address.getHost() + ":" + address.getPort() + "/rag-application-test");
