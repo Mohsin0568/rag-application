@@ -4,6 +4,9 @@ spring:
   ai:
     openai:
       api-key: ${OPEN_API_KEY}
+  data:
+    mongodb:
+      uri: ${MONGODB_URI:mongodb://localhost:27017/rag-application}
 
 management:
   server:
