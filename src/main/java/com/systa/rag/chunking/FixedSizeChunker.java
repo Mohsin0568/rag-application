@@ -15,8 +15,15 @@ import java.util.Map;
 public class FixedSizeChunker {
 
     public List<Chunk> chunk(final IngestedDocument ingestedDocument, final int chunkSize){
+        return chunk(ingestedDocument, chunkSize, 0);
+    }
+
+    public List<Chunk> chunk(final IngestedDocument ingestedDocument, final int chunkSize, final int overlap){
         if (chunkSize <= 0) {
             throw new IllegalArgumentException("chunkSize must be > 0, was " + chunkSize);
+        }
+        if (overlap < 0 || overlap >= chunkSize) {
+            throw new IllegalArgumentException("overlap must be in [0, chunkSize), was " + overlap);
         }
         final List<Chunk> chunks = new ArrayList<>();
         final String content = ingestedDocument.content();
@@ -26,13 +33,18 @@ public class FixedSizeChunker {
             final String chunkContent = content.substring(start, endIndex);
             final Map<String, Object> metadata = new HashMap<>(ingestedDocument.metaData());
             metadata.put("index", chunkIndex);
+            metadata.put("chunkingSize", chunkSize);
+            metadata.put("overlapping", overlap);
             chunks.add(new Chunk(
                     ingestedDocument.source(),
                     chunkContent,
                     metadata,
                     chunkIndex
             ));
-            start = endIndex;
+            if (endIndex >= end) {
+                break;
+            }
+            start = endIndex - overlap;
             chunkIndex += 1;
         }
         log.info("Total chunks created are {}", chunkIndex+1);

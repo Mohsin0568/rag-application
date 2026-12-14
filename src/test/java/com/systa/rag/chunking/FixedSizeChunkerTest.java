@@ -36,7 +36,7 @@ class FixedSizeChunkerTest {
 		List<Chunk> chunks = chunker.chunk(document("hello"), 10);
 
 		assertThat(chunks).containsExactly(
-				new Chunk("source.txt", "hello", Map.of("index", 0), 0));
+				new Chunk("source.txt", "hello", Map.of("index", 0, "chunkingSize", 10, "overlapping", 0), 0));
 	}
 
 	@Test
@@ -44,7 +44,7 @@ class FixedSizeChunkerTest {
 		List<Chunk> chunks = chunker.chunk(document("abcde"), 5);
 
 		assertThat(chunks).containsExactly(
-				new Chunk("source.txt", "abcde", Map.of("index", 0), 0));
+				new Chunk("source.txt", "abcde", Map.of("index", 0, "chunkingSize", 5, "overlapping", 0), 0));
 	}
 
 	@Test
@@ -106,8 +106,10 @@ class FixedSizeChunkerTest {
 
 		List<Chunk> chunks = chunker.chunk(document("PDF", "abcdef", original), 3);
 
-		Map<String, Object> expectedMetadata0 = Map.of("fileName", "policy.pdf", "pages", 4, "index", 0);
-		Map<String, Object> expectedMetadata1 = Map.of("fileName", "policy.pdf", "pages", 4, "index", 1);
+		Map<String, Object> expectedMetadata0 = Map.of(
+				"fileName", "policy.pdf", "pages", 4, "index", 0, "chunkingSize", 3, "overlapping", 0);
+		Map<String, Object> expectedMetadata1 = Map.of(
+				"fileName", "policy.pdf", "pages", 4, "index", 1, "chunkingSize", 3, "overlapping", 0);
 		assertThat(chunks).containsExactly(
 				new Chunk("PDF", "abc", expectedMetadata0, 0),
 				new Chunk("PDF", "def", expectedMetadata1, 1));
@@ -168,5 +170,54 @@ class FixedSizeChunkerTest {
 		assertThatThrownBy(() -> chunker.chunk(document, -1))
 				.isInstanceOf(IllegalArgumentException.class)
 				.hasMessageContaining("chunkSize must be > 0");
+	}
+
+	@Test
+	@Timeout(5)
+	void overlapRepeatsCharactersAcrossNeighbouringChunks() {
+		List<Chunk> chunks = chunker.chunk(document("PDF", "abcdefgh", Map.of()), 4, 2);
+
+		assertThat(chunks).containsExactly(
+				new Chunk("PDF", "abcd", Map.of("index", 0, "chunkingSize", 4, "overlapping", 2), 0),
+				new Chunk("PDF", "cdef", Map.of("index", 1, "chunkingSize", 4, "overlapping", 2), 1),
+				new Chunk("PDF", "efgh", Map.of("index", 2, "chunkingSize", 4, "overlapping", 2), 2));
+	}
+
+	@Test
+	@Timeout(5)
+	void overlapOfOneWithRemainderInLastChunk() {
+		List<Chunk> chunks = chunker.chunk(document("abcdefghi"), 3, 1);
+
+		assertThat(chunks).extracting(Chunk::content)
+				.containsExactly("abc", "cde", "efg", "ghi");
+	}
+
+	@Test
+	@Timeout(5)
+	void overlapEqualToChunkSizeIsRejected() {
+		IngestedDocument document = document("abcdefgh");
+
+		assertThatThrownBy(() -> chunker.chunk(document, 4, 4))
+				.isInstanceOf(IllegalArgumentException.class)
+				.hasMessageContaining("overlap must be in [0, chunkSize)");
+	}
+
+	@Test
+	@Timeout(5)
+	void negativeOverlapIsRejected() {
+		IngestedDocument document = document("abcdefgh");
+
+		assertThatThrownBy(() -> chunker.chunk(document, 4, -1))
+				.isInstanceOf(IllegalArgumentException.class)
+				.hasMessageContaining("overlap must be in [0, chunkSize)");
+	}
+
+	@Test
+	@Timeout(5)
+	void contentShorterThanChunkSizeIsSingleChunkWhenOverlapping() {
+		List<Chunk> chunks = chunker.chunk(document("hello"), 10, 2);
+
+		assertThat(chunks).containsExactly(
+				new Chunk("source.txt", "hello", Map.of("index", 0, "chunkingSize", 10, "overlapping", 2), 0));
 	}
 }
