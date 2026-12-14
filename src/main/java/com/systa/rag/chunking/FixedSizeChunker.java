@@ -18,7 +18,7 @@ public class FixedSizeChunker {
         if (chunkSize <= 0) {
             throw new IllegalArgumentException("chunkSize must be > 0, was " + chunkSize);
         }
-        List<Chunk> chunks = new ArrayList<>();
+        final List<Chunk> chunks = new ArrayList<>();
         final String content = ingestedDocument.content();
         int start = 0, end = content.length(), chunkIndex = 0;
         while(start < end){
