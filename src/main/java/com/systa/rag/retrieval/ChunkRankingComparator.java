@@ -2,13 +2,22 @@ package com.systa.rag.retrieval;
 
 import com.systa.rag.chunking.model.Chunk;
 
+import java.time.Instant;
 import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeParseException;
 import java.util.Comparator;
-import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 
-public class ChunkRankingComparator implements Comparator<Chunk>  {
+/**
+ * Orders chunks by source priority (PDF, then database, then WIKI), then by
+ * database collection priority, then by recency (newer first).
+ */
+public class ChunkRankingComparator implements Comparator<Chunk> {
+
+    private static final String DB_SOURCE = "database";
+
     @Override
     public int compare(final Chunk a, final Chunk b) {
 
@@ -18,48 +27,55 @@ public class ChunkRankingComparator implements Comparator<Chunk>  {
             return sourceCompare;
         }
 
-        // 2. DB table priority
+        // 2. database collection priority
         if (isDbChunk(a) && isDbChunk(b)) {
-            final int tableCompare = Integer.compare(tablePriority(a), tablePriority(b));
-            if (tableCompare != 0) {
-                return tableCompare;
+            final int collectionCompare = Integer.compare(collectionPriority(a), collectionPriority(b));
+            if (collectionCompare != 0) {
+                return collectionCompare;
             }
         }
 
-
-        // 3. Recency
-        final LocalDate dateA = extractRelevantDate(a);
-        final LocalDate dateB = extractRelevantDate(b);
-        if (dateA != null && dateB != null) {
-            return dateB.compareTo(dateA); // newer first
+        // 3. recency, newer first
+        final Optional<LocalDate> dateA = extractRelevantDate(a);
+        final Optional<LocalDate> dateB = extractRelevantDate(b);
+        if (dateA.isPresent() && dateB.isPresent()) {
+            return dateB.get().compareTo(dateA.get());
         }
 
         return 0;
     }
 
-    private LocalDate extractRelevantDate(final Chunk chunk) {
+    private Optional<LocalDate> extractRelevantDate(final Chunk chunk) {
+        if (!isDbChunk(chunk)) {
+            return Optional.empty();
+        }
         final Map<String, Object> metadata = chunk.metadata();
-        if (!"DB".equals(metadata.get("source"))) {
-            return null;
+        final String collection = collectionOf(chunk);
+        if ("release_notes".equals(collection)) {
+            return toLocalDate(metadata.get("releasedDate"));
         }
-        final DateTimeFormatter formatter = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.ENGLISH);
-
-        String table = metadata.get("collection").toString();
-        if ("release_notes".equals(table)) {
-            return LocalDate.parse(metadata.get("releaseDate").toString(), formatter);
+        if ("announcements".equals(collection)) {
+            return toLocalDate(metadata.get("effectiveFrom"));
         }
-
-        if ("announcements".equals(table)) {
-            return LocalDate.parse(metadata.get("effectiveFrom").toString(), formatter);
-        }
-
-        return null;
+        return Optional.empty();
     }
 
-    private int tablePriority(final Chunk chunk) {
-        final String table = chunk.metadata().get("table").toString();
+    private Optional<LocalDate> toLocalDate(final Object value) {
+        if (value instanceof Instant instant) {
+            return Optional.of(instant.atZone(ZoneOffset.UTC).toLocalDate());
+        }
+        if (value instanceof String text && !text.isBlank()) {
+            try {
+                return Optional.of(Instant.parse(text).atZone(ZoneOffset.UTC).toLocalDate());
+            } catch (DateTimeParseException e) {
+                return Optional.empty();
+            }
+        }
+        return Optional.empty();
+    }
 
-        return switch (table) {
+    private int collectionPriority(final Chunk chunk) {
+        return switch (collectionOf(chunk)) {
             case "release_notes" -> 1;
             case "announcements" -> 2;
             case "faqs" -> 3;
@@ -67,16 +83,21 @@ public class ChunkRankingComparator implements Comparator<Chunk>  {
         };
     }
 
+    private String collectionOf(final Chunk chunk) {
+        final Object collection = chunk.metadata().get("collection");
+        return collection == null ? "" : collection.toString();
+    }
+
     private boolean isDbChunk(final Chunk chunk) {
-        return "DB".equals(chunk.metadata().get("source"));
+        return DB_SOURCE.equals(chunk.source());
     }
 
     private int sourcePriority(final Chunk chunk) {
-        final String source = chunk.metadata().get("source").toString();
+        final String source = chunk.source() == null ? "" : chunk.source();
 
         return switch (source) {
             case "PDF" -> 1;
-            case "DB" -> 2;
+            case DB_SOURCE -> 2;
             case "WIKI" -> 3;
             default -> 4;
         };
