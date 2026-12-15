@@ -19,7 +19,7 @@ class RetrievalServiceTest {
     @Test
     void retrieveTest(){
         final RetrievalResult retrievalResult =
-                retrievalService.retrieve("What is the leave carry forward policy");
+                retrievalService.retrieve("what is the work from home policy");
 
         log.info("Retrieval result - chunks found {}", retrievalResult.chunks().size());
 
