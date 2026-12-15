@@ -25,6 +25,8 @@ public class RetrievalService {
 
     private final VectorStore vectorStore;
 
+    private final ChunkRankingComparator chunkRankingComparator = new ChunkRankingComparator();
+
     public RetrievalService(@Qualifier("customVectorStore") final VectorStore vectorStore){
         this.vectorStore = vectorStore;
     }
@@ -43,6 +45,7 @@ public class RetrievalService {
         List<Chunk> chunks = documents.stream()
                 .map(this :: toChunk)
                 .filter(this :: isAllowed)
+                .sorted(chunkRankingComparator)
                 .toList();
         log.info("{} chunks remain after metadata filtering", chunks.size());
 
