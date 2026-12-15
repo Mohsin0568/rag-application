@@ -67,9 +67,10 @@ class RetrievalMetadataFilterTest {
 
 		RetrievalResult result = service().retrieve("policy");
 
+		// Ranked by source priority: PDF before WIKI.
 		assertThat(result.chunks()).containsExactly(
-				new Chunk("WIKI", "wiki text 0", Map.of("source", "WIKI", "chunkIndex", 0), 0),
-				new Chunk("PDF", "pdf text 1", Map.of("source", "PDF", "chunkIndex", 1), 1));
+				new Chunk("PDF", "pdf text 1", Map.of("source", "PDF", "chunkIndex", 1), 1),
+				new Chunk("WIKI", "wiki text 0", Map.of("source", "WIKI", "chunkIndex", 0), 0));
 	}
 
 	@Test
