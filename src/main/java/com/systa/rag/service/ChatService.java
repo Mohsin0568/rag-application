@@ -3,6 +3,8 @@ package com.systa.rag.service;
 import com.systa.rag.chunking.model.Chunk;
 import com.systa.rag.dto.ChatRequest;
 import com.systa.rag.dto.ChatResponse;
+import com.systa.rag.prompt.PromptOrchestrator;
+import com.systa.rag.prompt.model.ChatPrompt;
 import com.systa.rag.retrieval.RetrievalService;
 import com.systa.rag.retrieval.model.RetrievalResult;
 import lombok.AllArgsConstructor;
@@ -16,28 +18,24 @@ import java.util.List;
 public class ChatService {
 
     private final ChatClient chatClient;
-    private final RetrievalService retrievalService;
+    private final PromptOrchestrator promptOrchestrator;
 
     public ChatResponse chat(final ChatRequest userRequest){
 
-        final RetrievalResult retrievalResult = retrievalService.retrieve(userRequest.userMessage());
-        final String context = buildContext(retrievalResult);
+        final ChatPrompt chatPrompt = promptOrchestrator.build(userRequest.userMessage());
+
+        final String llmInput = chatPrompt.groundingRule() +
+                "\n\n" +
+                chatPrompt.promptContext().contextText() +
+                "User Question: " +
+                userRequest.userMessage();
 
         final String chatResponse = chatClient.prompt()
-                .system(context)
-                .user(userRequest.userMessage())
+                .system(chatPrompt.systemInstructions().instructions())
+                .user(llmInput)
                 .call().content();
 
         return new ChatResponse(chatResponse);
-    }
-
-    private String buildContext(final RetrievalResult retrievalResult){
-        final List<Chunk> chunkList = retrievalResult.chunks();
-        final StringBuilder contextString = new StringBuilder();
-        for (Chunk chunk: chunkList){
-            contextString.append(chunk.content()).append("\n\n");
-        }
-        return contextString.toString();
     }
 
 }
