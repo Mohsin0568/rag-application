@@ -31,6 +31,19 @@ public class DatabaseIngestionService {
 		this.releaseNoteRepository = releaseNoteRepository;
 	}
 
+	public List<IngestedDocument> ingestCollection(final String collectionName){
+		if("announcements".equals(collectionName)){
+			return ingestAnnouncements();
+		}
+		else if ("faqs".equals(collectionName)){
+			return ingestFaqs();
+		}
+		else if ("release_notes".equals(collectionName)){
+			return ingestReleaseNotes();
+		}
+		return List.of();
+	}
+
 	public List<IngestedDocument> ingestAllCollections(){
 		final List<IngestedDocument> ingestedDocuments = new ArrayList<>();
 		ingestedDocuments.addAll(ingestAnnouncements());
@@ -54,7 +67,8 @@ public class DatabaseIngestionService {
 							"category", announcement.category(),
 							"effectiveFrom", announcement.effectiveFrom(),
 							"effectiveTo", announcement.effectiveTo() == null ? "": announcement.effectiveTo(),
-							"sourceType", announcement.sourceType())
+							"sourceType", announcement.sourceType(),
+							"identity", "DB#announcements")
 			));
 		});
 		return ingestedDocuments;
@@ -74,7 +88,8 @@ public class DatabaseIngestionService {
 					Map.of(COLLECTION, "faqs",
 							"id", faq.id(),
 							"department", faq.department() == null ? "": faq.department(),
-							"visibility", faq.visibility())
+							"visibility", faq.visibility(),
+							"identity", "DB#faqs")
 			);
 			ingestedDocuments.add(ingestedDocument);
 		});
@@ -97,7 +112,8 @@ public class DatabaseIngestionService {
 					Map.of(COLLECTION, "release_notes",
 							"id", releaseNote.id(),
 							"version", releaseNote.version(),
-							"releasedDate", releaseNote.releaseDate())
+							"releasedDate", releaseNote.releaseDate(),
+							"identity", "DB#release_notes")
 			);
 
 			ingestedDocuments.add(ingestedDocument);

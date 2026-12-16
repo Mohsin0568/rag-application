@@ -1,0 +1,13 @@
+db.announcements.find({ $or: [
+    { "effective_from.$date": { $exists: true } },
+    { "effective_to.$date": { $exists: true } }
+  ] }).forEach(d => {
+    const set = {};
+    if (d.effective_from && d.effective_from.$date) set.effective_from = new Date(d.effective_from.$date);
+    if (d.effective_to && d.effective_to.$date) set.effective_to = new Date(d.effective_to.$date);
+    db.announcements.updateOne({ _id: d._id }, { $set: set });
+  });
+
+
+db.release_notes.find({ "release_date.$date": { $exists: true } }).forEach(d =>
+    db.release_notes.updateOne({ _id: d._id }, { $set: { release_date: new Date(d.release_date.$date) } }));

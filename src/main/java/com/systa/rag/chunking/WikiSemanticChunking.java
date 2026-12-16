@@ -18,7 +18,6 @@ public class WikiSemanticChunking {
 
         final List<Chunk> chunks = new ArrayList<>();
         final String content = ingestedDocument.content();
-
         final String[] sectionContents = content.split("\n(?=#+\\s)");
         int chunkIndex = 0;
 

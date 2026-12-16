@@ -8,6 +8,8 @@ import com.systa.rag.ingestion.db.DatabaseIngestionService;
 import com.systa.rag.ingestion.model.IngestedDocument;
 import com.systa.rag.ingestion.pdf.PDFIngestionService;
 import com.systa.rag.ingestion.wiki.WikiPageIngestionService;
+import com.systa.rag.lifecycle.model.KnowledgeRequest;
+import com.systa.rag.lifecycle.model.SourceType;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
@@ -25,6 +27,20 @@ public class IngestionOrchestrator {
 		this.pdfIngestionService = pdfIngestionService;
 		this.wikiPageIngestionService = wikiPageIngestionService;
 		this.databaseIngestionService = databaseIngestionService;
+	}
+
+	public List<IngestedDocument> ingest(final KnowledgeRequest request) throws Exception{
+		final SourceType source = request.sourceType();
+		if(source.equals(SourceType.WIKI)){
+			return wikiPageIngestionService.ingestWikiPage(request.name());
+		}
+		else if (source.equals(SourceType.PDF)){
+			return pdfIngestionService.ingestPdf(request.name());
+		}
+		else if (source.equals(SourceType.DATABASE)){
+			return databaseIngestionService.ingestCollection(request.name());
+		}
+		return List.of();
 	}
 
 	/**

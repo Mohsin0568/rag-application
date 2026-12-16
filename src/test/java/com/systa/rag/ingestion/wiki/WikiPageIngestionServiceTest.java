@@ -70,6 +70,56 @@ class WikiPageIngestionServiceTest {
 	}
 
 	@Test
+	void ingestWikiPageReturnsTheNamedPage() throws IOException {
+		Files.writeString(tempDir.resolve("api-guidelines.md"), "Use REST conventions.");
+		Files.writeString(tempDir.resolve("platform-overview.md"), "Platform overview.");
+
+		List<IngestedDocument> documents = new WikiPageIngestionService(tempDir.toString())
+				.ingestWikiPage("api-guidelines.md");
+
+		assertThat(documents).hasSize(1);
+		IngestedDocument document = documents.get(0);
+		assertThat(document.source()).isEqualTo("WIKI");
+		assertThat(document.content()).isEqualTo("Use REST conventions.");
+		assertThat(document.metaData())
+				.containsEntry("fileName", "api-guidelines.md")
+				.containsEntry("fileSize", "Use REST conventions.".length());
+	}
+
+	@Test
+	void ingestWikiPageFailsForPageThatDoesNotExist() {
+		assertThatThrownBy(() -> new WikiPageIngestionService(tempDir.toString()).ingestWikiPage("missing.md"))
+				.isInstanceOf(IllegalArgumentException.class)
+				.hasMessage("Wiki page not found: missing.md");
+	}
+
+	@Test
+	void ingestWikiPageRejectsFilesWithoutMarkdownExtension() throws IOException {
+		Files.writeString(tempDir.resolve("notes.txt"), "not markdown");
+
+		assertThatThrownBy(() -> new WikiPageIngestionService(tempDir.toString()).ingestWikiPage("notes.txt"))
+				.isInstanceOf(IllegalArgumentException.class)
+				.hasMessage("Wiki page not found: notes.txt");
+	}
+
+	@Test
+	void ingestWikiPageRejectsPathsOutsideTheWikiDirectory() throws IOException {
+		Path wikiDir = Files.createDirectory(tempDir.resolve("wiki"));
+		Files.writeString(tempDir.resolve("secret.md"), "Outside the wiki directory");
+
+		assertThatThrownBy(() -> new WikiPageIngestionService(wikiDir.toString()).ingestWikiPage("../secret.md"))
+				.isInstanceOf(IllegalArgumentException.class)
+				.hasMessage("Wiki page not found: ../secret.md");
+	}
+
+	@Test
+	void ingestWikiPageRejectsBlankFileName() {
+		assertThatThrownBy(() -> new WikiPageIngestionService(tempDir.toString()).ingestWikiPage(" "))
+				.isInstanceOf(IllegalArgumentException.class)
+				.hasMessage("Wiki page file name must not be blank");
+	}
+
+	@Test
 	void missingDirectoryFailsWithClearMessage() {
 		Path missing = tempDir.resolve("does-not-exist");
 
