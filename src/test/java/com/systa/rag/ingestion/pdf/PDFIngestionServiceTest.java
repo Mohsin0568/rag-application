@@ -69,6 +69,55 @@ class PDFIngestionServiceTest {
 	}
 
 	@Test
+	void ingestPdfReturnsTheNamedDocument() throws IOException {
+		createPdf(tempDir.resolve("policy.pdf"), "Leave policy text");
+		createPdf(tempDir.resolve("guide.pdf"), "Onboarding guide text");
+
+		List<IngestedDocument> documents = new PDFIngestionService(tempDir.toString()).ingestPdf("policy.pdf");
+
+		assertThat(documents).hasSize(1);
+		IngestedDocument document = documents.get(0);
+		assertThat(document.source()).isEqualTo("PDF");
+		assertThat(document.content()).contains("Leave policy text").doesNotContain("Onboarding");
+		assertThat(document.metaData())
+				.containsEntry("fileName", "policy.pdf")
+				.containsEntry("fileSize", document.content().length());
+	}
+
+	@Test
+	void ingestPdfFailsForFileThatDoesNotExist() {
+		assertThatThrownBy(() -> new PDFIngestionService(tempDir.toString()).ingestPdf("missing.pdf"))
+				.isInstanceOf(IllegalArgumentException.class)
+				.hasMessage("PDF file not found: missing.pdf");
+	}
+
+	@Test
+	void ingestPdfRejectsFilesWithoutPdfExtension() throws IOException {
+		Files.writeString(tempDir.resolve("notes.txt"), "not a pdf");
+
+		assertThatThrownBy(() -> new PDFIngestionService(tempDir.toString()).ingestPdf("notes.txt"))
+				.isInstanceOf(IllegalArgumentException.class)
+				.hasMessage("PDF file not found: notes.txt");
+	}
+
+	@Test
+	void ingestPdfRejectsPathsOutsideThePdfDirectory() throws IOException {
+		Path pdfDir = Files.createDirectory(tempDir.resolve("pdfs"));
+		createPdf(tempDir.resolve("secret.pdf"), "Outside the PDF directory");
+
+		assertThatThrownBy(() -> new PDFIngestionService(pdfDir.toString()).ingestPdf("../secret.pdf"))
+				.isInstanceOf(IllegalArgumentException.class)
+				.hasMessage("PDF file not found: ../secret.pdf");
+	}
+
+	@Test
+	void ingestPdfRejectsBlankFileName() {
+		assertThatThrownBy(() -> new PDFIngestionService(tempDir.toString()).ingestPdf("  "))
+				.isInstanceOf(IllegalArgumentException.class)
+				.hasMessage("PDF file name must not be blank");
+	}
+
+	@Test
 	void missingDirectoryFailsWithClearMessage() {
 		Path missing = tempDir.resolve("does-not-exist");
 

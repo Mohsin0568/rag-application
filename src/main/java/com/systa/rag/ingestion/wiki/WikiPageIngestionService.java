@@ -42,16 +42,41 @@ public class WikiPageIngestionService {
 		}
 
 		for (Path pageFile : pageFiles) {
-			final String content = Files.readString(pageFile, StandardCharsets.UTF_8);
-			final String fileName = pageFile.getFileName().toString();
-			ingestedDocuments.add(new IngestedDocument(
-				"WIKI",
-				content,
-				Map.of("fileName", fileName, "fileSize", content.length())
-			));
-			log.info("WIKI document ingested with name {} and size {}", fileName, content.length());
+			ingestedDocuments.add(toIngestedDocument(pageFile));
 		}
 		return ingestedDocuments;
+	}
+
+	/**
+	 * Reads a single Markdown (.md) page from the configured directory by file name.
+	 *
+	 * @throws IllegalArgumentException if the name is blank, is not a .md file, escapes the wiki directory,
+	 *                                  or does not match a regular file in it
+	 */
+	public List<IngestedDocument> ingestWikiPage(final String fileName) throws IOException {
+		if (fileName == null || fileName.isBlank()) {
+			throw new IllegalArgumentException("Wiki page file name must not be blank");
+		}
+
+		final Path directory = wikiDirectory.toAbsolutePath().normalize();
+		final Path pageFile = directory.resolve(fileName).normalize();
+		if (!fileName.toLowerCase(Locale.ROOT).endsWith(".md")
+				|| !pageFile.startsWith(directory)
+				|| !Files.isRegularFile(pageFile)) {
+			throw new IllegalArgumentException("Wiki page not found: " + fileName);
+		}
+		return List.of(toIngestedDocument(pageFile));
+	}
+
+	private IngestedDocument toIngestedDocument(final Path pageFile) throws IOException {
+		final String content = Files.readString(pageFile, StandardCharsets.UTF_8);
+		final String fileName = pageFile.getFileName().toString();
+		log.info("WIKI document ingested with name {} and size {}", fileName, content.length());
+		return new IngestedDocument(
+				"WIKI",
+				content,
+				Map.of("fileName", fileName, "fileSize", content.length(), "identity", "WIKI#"+fileName)
+		);
 	}
 
 }
