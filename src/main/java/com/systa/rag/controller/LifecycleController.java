@@ -37,4 +37,10 @@ class LifecycleController {
         return ResponseEntity.ok().build();
     }
 
+    // invalid names or empty results are client errors, not server failures
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<String> badRequest(final IllegalArgumentException e) {
+        return ResponseEntity.badRequest().body(e.getMessage());
+    }
+
 }

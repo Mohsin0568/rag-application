@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.locks.ReentrantLock;
 
 @Service
 @AllArgsConstructor
@@ -21,40 +22,77 @@ public class KnowledgeLifecycleService {
     private final IngestionOrchestrator ingestionOrchestrator;
     private final ChunkingOrchestrator chunkingOrchestrator;
 
-    public void ingest(final KnowledgeRequest request) throws Exception {
+    // serializes writes so concurrent ingest/delete calls cannot interleave and duplicate chunks
+    private final ReentrantLock lock = new ReentrantLock();
 
-        // delete the vectors for given requests if exists
+    /**
+     * Replaces the chunks for the request's identity. New chunks are stored first and the old
+     * ones are removed only after that succeeds, so a failed ingest keeps the existing knowledge.
+     */
+    public void ingest(final KnowledgeRequest request) throws Exception {
         final String identity = KnowledgeIdentity.from(request);
-        vectorStoreService.delete(identity);
-        final List<IngestedDocument> ingestedDocuments = ingestionOrchestrator.ingest(request);
-        final List<Chunk> chunks = new ArrayList<>();
-        for(IngestedDocument document : ingestedDocuments){
-            chunks.addAll(chunkingOrchestrator.chunk(document));
+
+        lock.lock();
+        try {
+            final List<Chunk> chunks = chunk(ingestionOrchestrator.ingest(request));
+            requireChunks(chunks, identity);
+
+            final List<String> oldIds = vectorStoreService.findIds(identity);
+            vectorStoreService.persistChunks(chunks);
+            vectorStoreService.deleteIds(oldIds);
+        } finally {
+            lock.unlock();
         }
-        vectorStoreService.persistChunks(chunks);
     }
 
     public void ingestAll() throws IOException {
-        // delete all vectors before ingesting
-        vectorStoreService.deleteAll();
+        lock.lock();
+        try {
+            final List<Chunk> chunks = chunk(ingestionOrchestrator.ingestAll());
+            requireChunks(chunks, "all knowledge");
 
-        final List<IngestedDocument> ingestedDocuments = ingestionOrchestrator.ingestAll();
-        final List<Chunk> chunks = new ArrayList<>();
-        for(IngestedDocument document : ingestedDocuments){
-            chunks.addAll(chunkingOrchestrator.chunk(document));
+            final List<String> oldIds = vectorStoreService.findAllIds();
+            vectorStoreService.persistChunks(chunks);
+            vectorStoreService.deleteIds(oldIds);
+        } finally {
+            lock.unlock();
         }
-        vectorStoreService.persistChunks(chunks);
-
     }
 
     public void delete(final KnowledgeRequest request) {
-
         final String identity = KnowledgeIdentity.from(request);
-        vectorStoreService.delete(identity);
+
+        lock.lock();
+        try {
+            vectorStoreService.delete(identity);
+        } finally {
+            lock.unlock();
+        }
     }
 
     public void deleteAll(){
-        vectorStoreService.deleteAll();
+        lock.lock();
+        try {
+            vectorStoreService.deleteAll();
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    private List<Chunk> chunk(final List<IngestedDocument> ingestedDocuments) {
+        final List<Chunk> chunks = new ArrayList<>();
+        for (IngestedDocument document : ingestedDocuments) {
+            chunks.addAll(chunkingOrchestrator.chunk(document));
+        }
+        return chunks;
+    }
+
+    // An empty result would delete the old chunks and add nothing, so refuse it instead.
+    private static void requireChunks(final List<Chunk> chunks, final String target) {
+        if (chunks.isEmpty()) {
+            throw new IllegalArgumentException("No chunks were produced for " + target
+                    + "; existing vectors were kept");
+        }
     }
 
 }

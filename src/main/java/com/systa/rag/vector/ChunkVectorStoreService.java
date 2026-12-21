@@ -62,14 +62,28 @@ public class ChunkVectorStoreService {
         // Spring AI's TAG filter does not escape '#' or '.', so identities such as
         // "PDF#file.pdf" match nothing through it. Look the ids up with our own escaping.
         final List<String> ids = findIds(identity);
-        if (!ids.isEmpty()) {
-            vectorStore.delete(ids);
-        }
+        deleteIds(ids);
         log.info("{} embeddings for identity {} have been deleted", ids.size(), identity);
     }
 
-    private List<String> findIds(final String identity){
-        final String query = "@identity:{" + escapeTag(identity) + "}";
+    /** Ids of every stored chunk for the identity. Only matches exact identity values. */
+    public List<String> findIds(final String identity){
+        validateIdentity(identity);
+        return findIdsByQuery("@identity:{" + escapeTag(identity) + "}");
+    }
+
+    /** Ids of every stored chunk in the index. */
+    public List<String> findAllIds(){
+        return findIdsByQuery("*");
+    }
+
+    public void deleteIds(final List<String> ids){
+        if (!ids.isEmpty()) {
+            vectorStore.delete(ids);
+        }
+    }
+
+    private List<String> findIdsByQuery(final String query){
         final List<String> ids = new ArrayList<>();
         int offset = 0;
         while (true) {
@@ -88,15 +102,32 @@ public class ChunkVectorStoreService {
         }
     }
 
-    /** Escapes every character that is not a letter, digit or underscore for a RediSearch TAG query. */
+    private static void validateIdentity(final String identity){
+        if (identity == null || identity.isBlank()) {
+            throw new IllegalArgumentException("identity is required");
+        }
+        for (int i = 0; i < identity.length(); i++) {
+            final char c = identity.charAt(i);
+            // ',' is the TAG separator; control characters must not reach logs or queries
+            if (c == ',' || Character.isISOControl(c)) {
+                throw new IllegalArgumentException("identity contains an unsupported character");
+            }
+        }
+    }
+
+    /**
+     * Escapes ASCII punctuation for a RediSearch TAG query. The query grammar's special
+     * characters are all ASCII; a backslash before a non-ASCII character (e.g. an emoji or
+     * an em dash) makes the match fail, so those are passed through unchanged.
+     */
     static String escapeTag(final String value){
         final StringBuilder sb = new StringBuilder(value.length());
-        for (char c : value.toCharArray()) {
-            if (!Character.isLetterOrDigit(c) && c != '_') {
+        value.codePoints().forEach(cp -> {
+            if (cp < 128 && !Character.isLetterOrDigit(cp) && cp != '_') {
                 sb.append('\\');
             }
-            sb.append(c);
-        }
+            sb.appendCodePoint(cp);
+        });
         return sb.toString();
     }
 }
