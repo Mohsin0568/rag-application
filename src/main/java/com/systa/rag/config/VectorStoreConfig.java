@@ -9,21 +9,24 @@ import org.springframework.context.annotation.Configuration;
 import redis.clients.jedis.RedisClient;
 
 @Configuration
-class VectorStoreConfig {
+public class VectorStoreConfig {
     @Value("${spring.data.redis.host}")
     private String redisHost;
 
     @Value("${spring.data.redis.port}")
     private Integer redisPort;
 
+    public static final String INDEX_NAME = "my-rag-index";
+
     @Bean(name = "customVectorStore")
     public VectorStore vectorStore(RedisClient redisClient, EmbeddingModel embeddingModel) {
 
         return RedisVectorStore.builder(redisClient, embeddingModel)
-                .indexName("my-rag-index")
+                .indexName(INDEX_NAME)
                 .initializeSchema(true)
                 .metadataFields(
-                        RedisVectorStore.MetadataField.text("identity"),
+                        // TAG gives exact matches; identities such as "PDF#file.pdf" break TEXT queries
+                        RedisVectorStore.MetadataField.tag("identity"),
                         RedisVectorStore.MetadataField.text("source"),
                         RedisVectorStore.MetadataField.numeric("chunkIndex"),
                         // PDF

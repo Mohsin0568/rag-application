@@ -1,6 +1,7 @@
 package com.systa.rag.vector;
 
 import com.systa.rag.chunking.model.Chunk;
+import com.systa.rag.config.VectorStoreConfig;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.vectorstore.SearchRequest;
@@ -9,7 +10,11 @@ import org.springframework.ai.vectorstore.filter.Filter;
 import org.springframework.ai.vectorstore.filter.FilterExpressionBuilder;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
+import redis.clients.jedis.RedisClient;
+import redis.clients.jedis.search.Query;
+import redis.clients.jedis.search.SearchResult;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -17,10 +22,15 @@ import java.util.Map;
 @Slf4j
 public class ChunkVectorStoreService {
 
-    private final VectorStore vectorStore;
+    private static final int PAGE_SIZE = 1000;
 
-    public ChunkVectorStoreService(@Qualifier("customVectorStore") final VectorStore vectorStore){
+    private final VectorStore vectorStore;
+    private final RedisClient redisClient;
+
+    public ChunkVectorStoreService(@Qualifier("customVectorStore") final VectorStore vectorStore,
+                                   final RedisClient redisClient){
         this.vectorStore = vectorStore;
+        this.redisClient = redisClient;
     }
 
     public void persistChunks(final List<Chunk> chunkList){
@@ -49,8 +59,44 @@ public class ChunkVectorStoreService {
     }
 
     public void delete(final String identity){
-        final FilterExpressionBuilder filterExpressionBuilder = new FilterExpressionBuilder();
-        vectorStore.delete(filterExpressionBuilder.eq("identity", identity).build());
-        log.info("Embeddings for identity {} has been deleted", identity);
+        // Spring AI's TAG filter does not escape '#' or '.', so identities such as
+        // "PDF#file.pdf" match nothing through it. Look the ids up with our own escaping.
+        final List<String> ids = findIds(identity);
+        if (!ids.isEmpty()) {
+            vectorStore.delete(ids);
+        }
+        log.info("{} embeddings for identity {} have been deleted", ids.size(), identity);
+    }
+
+    private List<String> findIds(final String identity){
+        final String query = "@identity:{" + escapeTag(identity) + "}";
+        final List<String> ids = new ArrayList<>();
+        int offset = 0;
+        while (true) {
+            final SearchResult result = redisClient.ftSearch(VectorStoreConfig.INDEX_NAME,
+                    new Query(query).setNoContent().limit(offset, PAGE_SIZE));
+            final List<redis.clients.jedis.search.Document> docs = result.getDocuments();
+            for (redis.clients.jedis.search.Document doc : docs) {
+                // keys look like "embedding:<uuid>"; the store expects the id without its prefix
+                final String key = doc.getId();
+                ids.add(key.substring(key.indexOf(':') + 1));
+            }
+            if (docs.size() < PAGE_SIZE) {
+                return ids;
+            }
+            offset += PAGE_SIZE;
+        }
+    }
+
+    /** Escapes every character that is not a letter, digit or underscore for a RediSearch TAG query. */
+    static String escapeTag(final String value){
+        final StringBuilder sb = new StringBuilder(value.length());
+        for (char c : value.toCharArray()) {
+            if (!Character.isLetterOrDigit(c) && c != '_') {
+                sb.append('\\');
+            }
+            sb.append(c);
+        }
+        return sb.toString();
     }
 }
