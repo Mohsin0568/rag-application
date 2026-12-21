@@ -24,8 +24,8 @@ public class KnowledgeLifecycleService {
     public void ingest(final KnowledgeRequest request) throws Exception {
 
         // delete the vectors for given requests if exists
-        final String identity = KnowledgeIdentity.from(request);
-        vectorStoreService.delete(identity);
+//        final String identity = KnowledgeIdentity.from(request);
+//        vectorStoreService.delete(identity);
         final List<IngestedDocument> ingestedDocuments = ingestionOrchestrator.ingest(request);
         final List<Chunk> chunks = new ArrayList<>();
         for(IngestedDocument document : ingestedDocuments){
